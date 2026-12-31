@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.anuragstpl.nightvet/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.anuragstpl.nightvet/.MainActivity
+TotalTime: 4033
+WaitTime: 4037
+Complete
