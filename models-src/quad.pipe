@@ -1,0 +1,100 @@
+# A chibi four-legged patient for the vet game: dog, cat, rabbit, hamster or tortoise (kind=), one skeleton
+# each, the clips the clinic needs, and the bits the vet puts on (a cone, a bandage). Faces -y, Z up, metres.
+# bob eval quad.pipe --variant 'kind="cat"' --out cat.glb
+clips("idle", "walk", happy=1.2, sad=2, flinch=0.8, sleep=3, once=["flinch", "sad"])
+kind = "dog"
+smooth(45)
+D = kind == "dog"
+CT = kind == "cat"
+RB = kind == "rabbit"
+HM = kind == "hamster"
+TT = kind == "tortoise"
+# proportions: shoulder height, half body length, body radius, head radius, snout length, leg radius
+H = 0.2 if D else 0.14 if CT else 0.095 if RB else 0.06 if HM else 0.09
+L = 0.13 if D else 0.12 if CT else 0.09 if RB else 0.05 if HM else 0.12
+R = 0.085 if D else 0.07 if CT else 0.075 if RB else 0.06 if HM else 0.09
+HR = 0.095 if D else 0.085 if CT else 0.075 if RB else 0.045 if HM else 0.04
+SN = 0.06 if D else 0.025 if CT else 0.03 if RB else 0.015 if HM else 0.02
+LR = 0.028 if D else 0.022 if CT else 0.024 if RB else 0.014 if HM else 0.024
+Z = H + 0.01
+HZ = Z + R * 0.9 + (0.0 if TT else HR * 0.55)
+HY = -L - R * 0.55 - HR * 0.35
+rig = skeleton("quadruped", H, hips=(0, L, Z), spine=(0, L * 0.4, Z + 0.005), chest=(0, -L * 0.45, Z), neck=(0, -L - R * 0.3, Z + R * 0.3),
+  head=(0, HY, HZ - HR * 0.3), tail=(0, L + R * 0.7, Z + R * 0.2), tail2=(0, L + R * 0.7 + 0.06, Z + R * 0.2 + 0.05),
+  arm_l=(R * 0.55, -L * 0.75, Z - R * 0.3), forearm_l=(R * 0.55, -L * 0.75, H * 0.5), hand_l=(R * 0.55, -L * 0.78, 0.02),
+  thigh_l=(R * 0.55, L * 0.75, Z - R * 0.3), shin_l=(R * 0.55, L * 0.72, H * 0.5), foot_l=(R * 0.55, L * 0.78, 0.02))
+def sway(a, f=1) = a * sin(2 * pi * f * t)
+p = cycle(rig, clip, style=0.8) if clip == "walk" else cycle(rig, "idle")
+wag = sway(35 if D else 12, 3 if D else 1)
+p = pose(p, tail=(0, 0, wag), head=(sway(3, 0.5), 0, sway(4, 0.25))) if clip == "idle" else p
+bounce = abs(sin(2 * pi * t * 2.5))
+p = pose(p, tail=(0, 0, sway(45, 5)), head=(-10 * bounce, 0, 0), move=(0, 0, 0.02 * bounce * H / 0.2)) if clip == "happy" else p
+down = keys(t, [(0, 0), (0.6, 1), (2, 1)]) if clip == "sad" else 1 if clip == "sleep" else 0
+breathe = 0.004 * sin(2 * pi * t / 1.5) if clip == "sleep" else 0
+p = pose(p, arm_l=-70 * down, arm_r=-70 * down, forearm_l=100 * down, forearm_r=100 * down, thigh_l=60 * down, thigh_r=60 * down,
+  shin_l=-110 * down, shin_r=-110 * down, head=(25 * down, 0, 0), tail=(-20 * down, 0, 0), move=(0, 0, -H * 0.42 * down + breathe)) if clip == "sad" or clip == "sleep" else p
+fl = keys(t, [(0, 0), (0.12, 1), (0.5, 0.6), (0.8, 0)])
+p = pose(p, head=(-25 * fl, 0, 0), chest=(-8 * fl, 0, 0), move=(0, 0.03 * fl, 0), tail=(-30 * fl, 0, 0)) if clip == "flinch" else p
+
+def both(m) = m | mirror(x)
+# ---- the body, modelled at rest ----
+_body = (sphere(R, segs=28, rings=18) | scale(1.05, (L + R) / R, 0.95) | move(0, 0, Z)) if not TT and not HM else sphere(R, segs=28, rings=18) | scale(1.0, (L + R) / R * 0.9, 0.9) | move(0, 0, Z)
+_hbody = sphere(R * 1.05, segs=28, rings=18) | scale(1.0, 1.0, 0.92) | move(0, 0, Z + R * 0.1)
+_head = sphere(HR, segs=28, rings=18) | scale(1.08 if CT else 1, 1.0, 0.95) | move(0, HY, HZ)
+_snout = sphere(HR * 0.55, segs=20, rings=12) | scale(1, (SN + HR * 0.4) / (HR * 0.55), 0.75) | move(0, HY - HR * 0.75, HZ - HR * 0.25)
+_legs = both(join(tube([(R * 0.55, -L * 0.75, Z - R * 0.2), (R * 0.55, -L * 0.78, 0.03)], [LR * 1.2, LR], segs=12), tube([(R * 0.55, L * 0.75, Z - R * 0.2), (R * 0.55, L * 0.78, 0.03)], [LR * 1.4, LR], segs=12)))
+_paws = both(join(sphere(LR * 1.25, at=(R * 0.55, -L * 0.8 - LR * 0.3, LR * 0.8), segs=12, rings=8), sphere(LR * 1.25, at=(R * 0.55, L * 0.8 - LR * 0.3, LR * 0.8), segs=12, rings=8)) | scale(1, 1, 0.7))
+_tail = tube(spline([(0, L + R * 0.7, Z + R * 0.2), (0, L + R * 0.9, Z + R * 0.6), (0, L + R + 0.07, Z + R * 0.9)], 4), [0.02, 0.016, 0.01], segs=10) if D else tube(spline([(0, L + R * 0.7, Z), (0, L + R + 0.05, Z + 0.03), (0, L + R + 0.07, Z + 0.14), (0, L + R + 0.04, Z + 0.2)], 5), [0.016, 0.016, 0.015, 0.012], segs=10) if CT else sphere(0.03, at=(0, L + R * 0.95, Z + R * 0.3), segs=12, rings=8) if RB else sphere(0.012, at=(0, L + R * 0.9, Z), segs=8, rings=6)
+_ears = both(sphere(HR * 0.55, segs=14, rings=10) | scale(0.35, 0.8, 1.3) | rot(0, 20, 0) | move(HR * 0.95, HY + HR * 0.1, HZ - HR * 0.25)) if D else both(cone(HR * 0.5, 0.004, HR * 0.95, segs=10) | rot(-6, 16, 0) | move(HR * 0.55, HY + HR * 0.05, HZ + HR * 0.62)) if CT else both(sphere(HR * 0.4, segs=14, rings=10) | scale(0.45, 0.6, 2.6) | rot(-10, 8, 0) | move(HR * 0.35, HY + HR * 0.15, HZ + HR * 1.6)) if RB else both(sphere(HR * 0.35, segs=10, rings=8) | scale(1, 0.5, 1) | move(HR * 0.62, HY, HZ + HR * 0.75))
+_eye = both(sphere(HR * 0.2, segs=14, rings=10) | scale(1, 0.6, 1.15) | move(HR * 0.42 if not TT else HR * 0.55, HY - HR * 0.82, HZ + HR * 0.12))
+_shine = both(sphere(HR * 0.07, segs=8, rings=6) | move(HR * 0.46 if not TT else HR * 0.59, HY - HR * 0.95, HZ + HR * 0.22))
+_lids = both(sphere(HR * 0.21, segs=14, rings=10) | scale(1, 0.55, 0.45) | move(HR * 0.42 if not TT else HR * 0.55, HY - HR * 0.84, HZ + HR * 0.1))
+_nose = sphere(HR * 0.16, segs=12, rings=8) | scale(1.3, 0.8, 0.9) | move(0, HY - HR * 0.75 - SN - HR * 0.35, HZ - HR * 0.12)
+_belly = sphere(R * 0.8, segs=20, rings=12) | scale(0.9, (L + R) / R * 0.75, 0.6) | move(0, 0, Z - R * 0.45)
+_whisk = both(join([tube([(HR * 0.25, HY - HR * 0.9 - SN, HZ - HR * 0.2 + dz), (HR * 1.2, HY - HR * 1.0 - SN, HZ - HR * 0.15 + dz * 2.5)], 0.0025, segs=4) for dz in (-0.01, 0.005)]))
+_shell = sphere(R * 1.3, segs=28, rings=16) | scale(1.0, 1.25, 0.85) | move(0, 0, Z - R * 0.3) | cut(box(1, 1, 1, z0=-1 + Z - R * 0.33))
+_rim = torus(R * 1.28, 0.012, segs=28, rings=8) | scale(1.0, 1.25, 1) | move(0, 0, Z - R * 0.33)
+_spots = join([sphere(R * 0.32, segs=10, rings=6) | scale(1, 1, 0.3) | move(R * 0.6 * cos(a), R * 0.75 * sin(a), Z + R * 0.55) for a in (0.3, 1.9, 3.5, 5.0)], sphere(R * 0.35, segs=10, rings=6) | scale(1, 1, 0.3) | move(0, 0, Z + R * 0.95 - 0.01))
+_tlegs = both(join([sphere(LR * 1.4, segs=12, rings=8) | scale(1, 1, 1.4) | move(R * 0.85, y, LR * 1.4) for y in (-L * 0.8, L * 0.8)]))
+_thead = sphere(HR * 1.1, segs=18, rings=12) | scale(0.9, 1.3, 0.9) | move(0, HY, HZ - 0.02)
+_tneck = tube([(0, -L * 0.6, Z - R * 0.2), (0, HY + HR * 0.4, HZ - 0.03)], [HR * 0.7, HR * 0.6], segs=12)
+# ---- things the vet puts on ----
+_cone = revolve([(HR * 0.85, 0), (HR * 0.9, 0.01), (HR * 2.0, HR * 1.5), (HR * 1.95, HR * 1.55), (HR * 0.8, 0.012)], segs=28) | rot(90, 0, 0) | move(0, HY + HR * 0.45, HZ - HR * 0.1)
+_bandage = tube([(R * 0.55, -L * 0.77, H * 0.45), (R * 0.55, -L * 0.78, H * 0.12)], [LR * 1.35, LR * 1.3], segs=12)
+_collar = torus(HR * 0.72, 0.008, segs=24, rings=6) | rot(70, 0, 0) | move(0, HY + HR * 0.55, HZ - HR * 0.6)
+
+body = (_hbody if HM else _body) | bind(p) | mat("fur", color="#c98a4a")
+head = (_thead if TT else _head) | bind(p, "head") | mat("fur" if not TT else "skin", color="#c98a4a" if not TT else "#8fae6a")
+snout = _snout | bind(p, "head") | mat("fur2", color="#f2e2c8")
+belly = _belly | bind(p, ["spine", "chest", "hips"]) | mat("fur2", color="#f2e2c8")
+legs = (_tlegs if TT else _legs) | bind(p) | mat("fur" if not TT else "skin", color="#c98a4a" if not TT else "#8fae6a")
+paws = _paws | bind(p) | mat("fur2", color="#f2e2c8")
+tail = _tail | bind(p, ["tail", "tail2", "hips"]) | mat("fur", color="#c98a4a")
+ears = _ears | bind(p, "head") | mat("fur3", color="#8a5a2e")
+eyes = _eye | bind(p, "head") | mat("eye", color="#1a1412", roughness=0.1)
+shine = _shine | bind(p, "head") | mat("shine", color="#ffffff")
+lids = _lids | bind(p, "head") | mat("fur", color="#c98a4a")
+nose = _nose | bind(p, "head") | mat("nose", color="#2b2020", roughness=0.3)
+whiskers = _whisk | bind(p, "head") | mat("whisk", color="#f4efe3")
+shell = _shell | bind(p, ["spine", "chest", "hips"]) | mat("shell", color="#8a6a3a")
+shell_rim = _rim | bind(p, ["spine", "chest", "hips"]) | mat("shell2", color="#d9b46a")
+shell_spots = _spots | bind(p, ["spine", "chest", "hips"]) | mat("shell2", color="#d9b46a")
+neck = _tneck | bind(p, ["neck", "head", "chest"]) | mat("skin", color="#8fae6a")
+cone = _cone | bind(p, "head") | mat("cone", color="#e9f1f4", roughness=0.2)
+bandage = _bandage | bind(p, ["forearm_l", "hand_l"]) | mat("bandage", color="#f4efe3")
+collar = _collar | bind(p, ["neck", "head"]) | mat("collar", color="#c0392b")
+del("snout") if TT or HM else 0
+del("belly") if TT else 0
+del("paws") if TT else 0
+del("tail") if TT else 0
+del("ears") if TT else 0
+del("whiskers") if not (CT or RB or HM) else 0
+del("shell") if not TT else 0
+del("shell_rim") if not TT else 0
+del("shell_spots") if not TT else 0
+del("neck") if not TT else 0
+del("collar") if not (D or CT) else 0
+del("body") if TT else 0
+camera((0.55, -0.6, 0.38), (0, 0, 0.16), fov=40)
+world(top=(0.95, 0.95, 0.95), horizon=(0.9, 0.9, 0.9), strength=1)
+render(size=(480, 480), spp=16)

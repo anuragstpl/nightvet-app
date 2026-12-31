@@ -1,0 +1,52 @@
+# A chibi parrot patient for the vet game: bird skeleton, the clinic's clips, a cone and a wing bandage.
+# Faces -y, Z up, metres. bob eval parrot.pipe --out parrot.glb
+clips(idle=2.5, walk=0.6667, happy=1.2, sad=2, flinch=0.8, sleep=3, once=["flinch", "sad"])
+smooth(45)
+rig = skeleton("bird", 0.36, body=(0, 0.01, 0.12), neck=(0, -0.01, 0.17), head=(0, -0.015, 0.2), tail=(0, 0.04, 0.09),
+  wing_l=(0.04, -0.005, 0.15), forewing_l=(0.05, 0.02, 0.12), wingtip_l=(0.05, 0.06, 0.08),
+  thigh_l=(0.02, 0.01, 0.07), shin_l=(0.022, 0.0, 0.045), foot_l=(0.022, -0.01, 0.01))
+def sway(a, f=1) = a * sin(2 * pi * f * t)
+hop = abs(sin(2 * pi * t * 1.5)) if clip == "walk" else 0
+p = pose(rig, head=(sway(6, 0.8), 0, sway(10, 0.4))) if clip == "idle" else pose(rig, move=(0, 0, 0.03 * hop)) if clip == "walk" else pose(rig, head=(0, 0, 0))
+flap = sin(2 * pi * t * 5)
+p = pose(p, wing_l=(0, -40 - 40 * flap, 0), wing_r=(0, 40 + 40 * flap, 0), head=(-10, 0, 0), move=(0, 0, 0.015 * abs(flap))) if clip == "happy" else p
+down = keys(t, [(0, 0), (0.6, 1), (2, 1)]) if clip == "sad" else 1 if clip == "sleep" else 0
+breathe = 0.003 * sin(2 * pi * t / 1.5) if clip == "sleep" else 0
+p = pose(p, head=(30 * down, 0, 40 * down if clip == "sleep" else 0), body=(10 * down, 0, 0), move=(0, 0, -0.02 * down + breathe)) if clip == "sad" or clip == "sleep" else p
+fl = keys(t, [(0, 0), (0.12, 1), (0.5, 0.6), (0.8, 0)])
+p = pose(p, head=(-25 * fl, 0, 0), wing_l=(0, -30 * fl, 0), wing_r=(0, 30 * fl, 0)) if clip == "flinch" else p
+def both(m) = m | mirror(x)
+_body = sphere(0.055, segs=24, rings=16) | scale(1, 0.9, 1.35) | rot(-15, 0, 0) | move(0, 0.01, 0.12)
+_belly = sphere(0.045, segs=20, rings=12) | scale(0.95, 0.7, 1.2) | rot(-15, 0, 0) | move(0, -0.012, 0.11)
+_head = sphere(0.045, segs=24, rings=16) | move(0, -0.015, 0.205)
+_face = both(sphere(0.016, segs=12, rings=8) | scale(0.5, 0.8, 0.9) | move(0.026, -0.036, 0.198))
+_beak = join(sphere(0.018, segs=12, rings=8) | scale(0.9, 1.4, 1.1) | move(0, -0.06, 0.205), cone(0.012, 0.002, 0.028, segs=10) | rot(140, 0, 0) | move(0, -0.072, 0.2))
+_eye = both(sphere(0.009, segs=10, rings=8) | move(0.03, -0.045, 0.215))
+_shine = both(sphere(0.003, segs=6, rings=4) | move(0.033, -0.052, 0.219))
+_lids = both(sphere(0.0095, segs=10, rings=8) | scale(1, 0.6, 0.5) | move(0.03, -0.046, 0.214))
+_wings = both(sphere(0.04, segs=16, rings=10) | scale(0.35, 1.0, 1.6) | rot(-20, 0, 0) | move(0.045, 0.025, 0.125))
+_tips = both(sphere(0.03, segs=14, rings=8) | scale(0.3, 1.0, 1.4) | rot(-35, 0, 0) | move(0.042, 0.055, 0.075))
+_tail = join([sphere(0.016, segs=10, rings=6) | scale(1, 0.4, 3.6) | rot(-35 - 8 * k, 0, 10 * k) | move(0.008 * k, 0.07, 0.04) for k in (-1, 0, 1)])
+_legs = both(tube([(0.02, 0.0, 0.075), (0.022, -0.005, 0.02)], [0.008, 0.006], segs=8))
+_feet = both(join([tube([(0.022, -0.005, 0.015), (0.022 + 0.012 * sin(a), -0.005 - 0.016 * cos(a), 0.006)], 0.004, segs=6) for a in (-0.5, 0, 0.5)]))
+_perch = cyl(0.008, 0.16, axis="x", at=(0, -0.005, 0.004), segs=10)
+_cone = revolve([(0.04, 0), (0.042, 0.005), (0.085, 0.06), (0.082, 0.063), (0.038, 0.006)], segs=24) | rot(90, 0, 0) | move(0, 0.005, 0.2)
+_bandage = sphere(0.034, segs=14, rings=8) | scale(0.45, 0.9, 0.9) | move(0.05, 0.025, 0.13)
+body = _body | bind(p) | mat("fur", color="#3fa85a")
+belly = _belly | bind(p, ["body"]) | mat("fur2", color="#f2c14e")
+head = _head | bind(p, "head") | mat("fur", color="#3fa85a")
+face = _face | bind(p, "head") | mat("fur2", color="#f4efe3")
+beak = _beak | bind(p, "head") | mat("nose", color="#2b2622", roughness=0.3)
+eyes = _eye | bind(p, "head") | mat("eye", color="#1a1412", roughness=0.1)
+shine = _shine | bind(p, "head") | mat("shine", color="#ffffff")
+lids = _lids | bind(p, "head") | mat("fur", color="#3fa85a")
+wings = _wings | bind(p, ["wing_l", "forewing_l", "wing_r", "forewing_r"]) | mat("fur3", color="#2f6fb8")
+wingtips = _tips | bind(p, ["forewing_l", "wingtip_l", "forewing_r", "wingtip_r"]) | mat("fur4", color="#d9433a")
+tail = _tail | bind(p, ["tail", "body"]) | mat("fur4", color="#d9433a")
+legs = _legs | bind(p) | mat("skin", color="#9a8a7a")
+feet = _feet | bind(p, ["foot_l", "foot_r"]) | mat("skin", color="#9a8a7a")
+cone = _cone | bind(p, "head") | mat("cone", color="#e9f1f4", roughness=0.2)
+bandage = _bandage | bind(p, ["wing_l", "forewing_l"]) | mat("bandage", color="#f4efe3")
+camera((0.35, -0.45, 0.25), (0, 0, 0.12), fov=40)
+world(top=(0.95, 0.95, 0.95), horizon=(0.9, 0.9, 0.9), strength=1)
+render(size=(480, 480), spp=16)
